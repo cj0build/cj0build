@@ -1,0 +1,59 @@
+name: JAM FIT build
+on:
+  push:
+    branches: [jam-fit-app]
+    paths: [jam-fit-source.b64, 'jam-fit/**', .github/workflows/jam-fit.yml]
+permissions:
+  contents: write
+jobs:
+  build:
+    if: github.ref == 'refs/heads/jam-fit-app'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Expand source bundle when supplied
+        run: |
+          if [ -f jam-fit-source.b64 ]; then
+            python3 - <<'PY'
+          import base64, io, zipfile
+          z=zipfile.ZipFile(io.BytesIO(base64.b64decode(open('jam-fit-source.b64').read())))
+          for n in z.namelist():
+              if n.startswith('/') or '..' in n.split('/'):
+                  raise ValueError('Unsafe archive path')
+          z.extractall('jam-fit')
+          PY
+          fi
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Check source exists
+        run: test -f jam-fit/package.json
+      - name: Generate lightweight exercise GIFs
+        working-directory: jam-fit
+        run: |
+          python3 -m pip install pillow playwright cairosvg
+          python3 scripts/generate-media.py
+      - name: Test and build web app
+        working-directory: jam-fit
+        run: npm test && npm run build
+      - name: Install SDK packages
+        run: sdkmanager 'platforms;android-35' 'build-tools;35.0.0' > /dev/null
+      - name: Build and verify Android APK
+        working-directory: jam-fit
+        run: bash scripts/build-apk.sh
+      - name: Keep readable source and generated media on isolated branch
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add jam-fit
+          if [ -f jam-fit-source.b64 ]; then git rm jam-fit-source.b64; fi
+          git diff --cached --quiet || git commit -m 'Build JAM FIT source and exercise media [skip ci]'
+          git push origin HEAD:jam-fit-app
+      - uses: actions/upload-artifact@v4
+        with:
+          name: JAM-FIT-Android-and-Web
+          path: |
+            jam-fit/output/JAM-FIT-preview.apk
+            jam-fit/output/SHA256SUMS.txt
+            jam-fit/dist/
+          retention-days: 30
