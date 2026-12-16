@@ -44,6 +44,23 @@ jobs:
       - name: Browser, persistence and offline tests
         working-directory: jam-fit
         run: python3 tests/browser_test.py
+      - name: Save tested source and generated media on isolated branch
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add jam-fit
+          if [ -d .jam-fit-transfer ]; then git rm -r .jam-fit-transfer; fi
+          git diff --cached --quiet || git commit -m 'Add tested JAM FIT source and exercise media [skip ci]'
+          git push origin HEAD:jam-fit-app
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Set up Android SDK explicitly
+        uses: android-actions/setup-android@v4
+        with:
+          packages: ''
+          log-accepted-android-sdk-licenses: false
       - name: Install Android SDK packages
         run: sdkmanager 'platforms;android-35' 'build-tools;35.0.0' > /dev/null
       - name: Build and verify Android APK
@@ -60,11 +77,3 @@ jobs:
             jam-fit/output/screenshots/
             jam-fit/dist/
           retention-days: 30
-      - name: Save readable source and generated media on isolated branch
-        run: |
-          git config user.name 'github-actions[bot]'
-          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git add jam-fit
-          if [ -d .jam-fit-transfer ]; then git rm -r .jam-fit-transfer; fi
-          git diff --cached --quiet || git commit -m 'Build JAM FIT source and exercise media [skip ci]'
-          git push origin HEAD:jam-fit-app
