@@ -35,7 +35,7 @@ public final class MainActivity extends Activity {
    @Override public boolean shouldOverrideUrlLoading(WebView view,WebResourceRequest request){Uri u=request.getUrl();if("https".equals(u.getScheme())&&HOST.equals(u.getHost()))return false;if(request.isForMainFrame()&&"https".equals(u.getScheme()))try{startActivity(new Intent(Intent.ACTION_VIEW,u));}catch(RuntimeException ignored){}return true;}
   });
   setContentView(web);
-  if(Build.VERSION.SDK_INT>=30){getWindow().setDecorFitsSystemWindows(false);web.setOnApplyWindowInsetsListener((v,insets)->{android.graphics.Insets bars=insets.getInsets(WindowInsets.Type.systemBars()|WindowInsets.Type.displayCutout());v.setPadding(bars.left,bars.top,bars.right,bars.bottom);return insets;});}
+  if(Build.VERSION.SDK_INT>=30){getWindow().setDecorFitsSystemWindows(false);web.setOnApplyWindowInsetsListener(new android.view.View.OnApplyWindowInsetsListener(){@Override public WindowInsets onApplyWindowInsets(android.view.View v,WindowInsets insets){android.graphics.Insets bars=insets.getInsets(WindowInsets.Type.systemBars()|WindowInsets.Type.displayCutout());v.setPadding(bars.left,bars.top,bars.right,bars.bottom);return insets;}});}
   if(saved==null||web.restoreState(saved)==null)web.loadUrl("https://"+HOST+"/index.html");
  }
  private WebResourceResponse error(int code,String reason){return new WebResourceResponse("text/plain","UTF-8",code,reason,Collections.emptyMap(),new ByteArrayInputStream(reason.getBytes(java.nio.charset.StandardCharsets.UTF_8)));}

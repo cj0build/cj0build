@@ -8,3 +8,8 @@ test('storage errors have a persistent visible warning', () => {
   assert.match(app, /data-storage-warning/);
   assert.match(app, /storageUnavailable=true/);
 });
+
+test('SDK-only Java build avoids LambdaMetafactory dependency', () => {
+  assert.ok(!java.includes('->'), 'Use explicit listeners for compilation against Android boot stubs');
+  assert.ok(java.includes('new android.view.View.OnApplyWindowInsetsListener()'));
+});
