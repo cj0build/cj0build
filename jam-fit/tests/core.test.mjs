@@ -1,0 +1,18 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import * as c from '../public/core.mjs';
+import {foods, exercises} from '../public/data.mjs';
+test('new user has no invented achievements',()=>assert.equal(c.achievements(c.fresh()).filter(x=>x.earned).length,0));
+test('unique workout completion is idempotent',()=>{let s=c.fresh();c.finishWorkout(s,{id:'w1',date:'2026-12-16',minutes:20,sets:10});c.finishWorkout(s,{id:'w1',date:'2026-12-16',minutes:20,sets:10});assert.equal(s.workouts.length,1);assert.equal(c.achievements(s)[0].earned,true)});
+test('calendar uses local date not UTC',()=>assert.equal(c.dateKey(new Date(2026,11,16,0,1)), '2026-12-16'));
+test('beginning of week is Saturday',()=>assert.deepEqual(c.weekKeys(new Date(2026,11,16)),['2026-12-12','2026-12-13','2026-12-14','2026-12-15','2026-12-16','2026-12-17','2026-12-18']));
+test('fresh data exports and validates',()=>assert.equal(c.validateBackup(JSON.stringify(c.fresh())).schema,1));
+test('invalid backups fail without replacing data',()=>{for(const v of ['bad','{}','{"schema":99}','{"schema":1,"workouts":[]}'])assert.throws(()=>c.validateBackup(v))});
+test('malicious nested data rejected',()=>{let s=c.fresh();s.workouts=[{id:'a',date:'2026-12-16',minutes:-5,sets:10}];assert.throws(()=>c.validateBackup(JSON.stringify(s)));});
+test('import caps arrays',()=>{let s=c.fresh();s.meals=Array(10001).fill({});assert.throws(()=>c.validateBackup(JSON.stringify(s)));});
+test('food presets exclude chicken and eggs',()=>assert.ok(foods.every(x=>!/(\bchicken\b|\beggs?\b|(?:^|\s)(?:دجاج|بيض)(?:\s|$))/i.test(x.name.en+' '+x.name.ar))));
+test('all exercises have bilingual instructions',()=>{assert.equal(exercises.length,7);assert.ok(exercises.every(x=>x.cues.en.length>=2&&x.cues.ar.length>=2))});
+test('escape is safe for rendering user fields',()=>assert.equal(c.escapeHTML('<img onerror="x">'), '&lt;img onerror=&quot;x&quot;&gt;'));
+test('XP is derived from real entries',()=>{let s=c.fresh();assert.equal(c.stats(s).xp,0);s.meals.push({id:'m',date:'2026-12-16',food:'rice',portion:'1 bowl',name:''});assert.equal(c.stats(s).xp,10)});
+test('live URL only accepts authenticated-free HTTPS Render origins',()=>{assert.equal(c.safeLiveUrl('https://my-app.onrender.com/path'),'https://my-app.onrender.com');for(const s of ['javascript:alert(1)','http://a.onrender.com','https://a.onrender.com.evil.test','https://user:pass@a.onrender.com'])assert.equal(c.safeLiveUrl(s),'')});
+test('unexpected nested settings are not imported',()=>{let s=c.fresh();s.settings.secret='abc';assert.equal(c.validateBackup(JSON.stringify(s)).settings.secret,undefined)});
