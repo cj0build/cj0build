@@ -2,58 +2,69 @@ name: JAM FIT build
 on:
   push:
     branches: [jam-fit-app]
-    paths: [jam-fit-source.b64, 'jam-fit/**', .github/workflows/jam-fit.yml]
+    paths: ['.jam-fit-transfer/**', 'jam-fit/**', .github/workflows/jam-fit.yml]
 permissions:
   contents: write
 jobs:
   build:
     if: github.ref == 'refs/heads/jam-fit-app'
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
-      - name: Expand source bundle when supplied
+      - name: Expand and verify source transfer
         run: |
-          if [ -f jam-fit-source.b64 ]; then
-            python3 - <<'PY'
-          import base64, io, zipfile
-          z=zipfile.ZipFile(io.BytesIO(base64.b64decode(open('jam-fit-source.b64').read())))
-          for n in z.namelist():
-              if n.startswith('/') or '..' in n.split('/'):
-                  raise ValueError('Unsafe archive path')
-          z.extractall('jam-fit')
+          python3 - <<'PY'
+          from pathlib import Path
+          import base64, hashlib, json, lzma
+          parts=sorted(Path('.jam-fit-transfer').glob('*.b64'))
+          if parts:
+              payload=''.join(p.read_text().strip() for p in parts)
+              assert hashlib.sha256(payload.encode()).hexdigest()=='251f114f921a24a80a975eb050a63ea040140203440fd19b4c1ff3408f0933ad', 'Source checksum mismatch'
+              files=json.loads(lzma.decompress(base64.b64decode(payload)))
+              for name,content in files.items():
+                  relative=Path(name)
+                  assert not relative.is_absolute() and '..' not in relative.parts
+                  dest=Path('jam-fit')/relative
+                  dest.parent.mkdir(parents=True,exist_ok=True)
+                  dest.write_text(content)
+              print('Verified and expanded',len(files),'source files')
           PY
-          fi
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - name: Check source exists
-        run: test -f jam-fit/package.json
-      - name: Generate lightweight exercise GIFs
+      - name: Generate original exercise GIFs and app icons
         working-directory: jam-fit
         run: |
           python3 -m pip install pillow playwright cairosvg
           python3 scripts/generate-media.py
-      - name: Test and build web app
+      - name: Unit tests and web build
         working-directory: jam-fit
         run: npm test && npm run build
-      - name: Install SDK packages
+      - name: Browser, persistence and offline tests
+        working-directory: jam-fit
+        run: python3 tests/browser_test.py
+      - name: Install Android SDK packages
         run: sdkmanager 'platforms;android-35' 'build-tools;35.0.0' > /dev/null
       - name: Build and verify Android APK
         working-directory: jam-fit
         run: bash scripts/build-apk.sh
-      - name: Keep readable source and generated media on isolated branch
-        run: |
-          git config user.name 'github-actions[bot]'
-          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git add jam-fit
-          if [ -f jam-fit-source.b64 ]; then git rm jam-fit-source.b64; fi
-          git diff --cached --quiet || git commit -m 'Build JAM FIT source and exercise media [skip ci]'
-          git push origin HEAD:jam-fit-app
       - uses: actions/upload-artifact@v4
         with:
           name: JAM-FIT-Android-and-Web
           path: |
             jam-fit/output/JAM-FIT-preview.apk
             jam-fit/output/SHA256SUMS.txt
+            jam-fit/output/badging.txt
+            jam-fit/output/browser-tests.json
+            jam-fit/output/screenshots/
             jam-fit/dist/
           retention-days: 30
+      - name: Save readable source and generated media on isolated branch
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add jam-fit
+          if [ -d .jam-fit-transfer ]; then git rm -r .jam-fit-transfer; fi
+          git diff --cached --quiet || git commit -m 'Build JAM FIT source and exercise media [skip ci]'
+          git push origin HEAD:jam-fit-app
