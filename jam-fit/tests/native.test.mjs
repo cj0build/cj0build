@@ -13,3 +13,8 @@ test('SDK-only Java build avoids LambdaMetafactory dependency', () => {
   assert.ok(!java.includes('->'), 'Use explicit listeners for compilation against Android boot stubs');
   assert.ok(java.includes('new android.view.View.OnApplyWindowInsetsListener()'));
 });
+
+test('Arabic progress fractions preserve numerical order', () => {
+  const html = readFileSync('public/index.html', 'utf8');
+  assert.match(html, /\.ring-text strong[^}]*direction:ltr[^}]*unicode-bidi:isolate/);
+});

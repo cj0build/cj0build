@@ -7,7 +7,7 @@ A small, independent home-training companion with a curved red/black interface.
 - Live display-refresh Canvas animations and 25 FPS GIF previews (the plank is an isometric hold).
 - Two-set full-body sessions, rest timer, resumable sessions and self-reported workout minutes.
 - Six earned achievements and XP; no fabricated starter activity.
-- Twelve source-listed food references from https://altayebaat.com/allowed, with no chicken/egg presets; custom meal entries and editable/removable logs.
+- Twelve source-listed food references from https://altayebaat.com/allowed, with no chicken/egg presets; custom meal entries and removable logs.
 - Local-only storage, JSON backup/restore, PWA offline caching and a minimal Android wrapper.
 
 ## Important distinctions
