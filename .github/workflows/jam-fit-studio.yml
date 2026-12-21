@@ -1,0 +1,104 @@
+name: JAM FIT Studio publish
+on:
+  push:
+    branches: [jam-fit-app]
+    paths:
+      - '.jam-fit-studio-transfer/**'
+      - '.github/workflows/jam-fit-studio.yml'
+permissions:
+  contents: write
+jobs:
+  studio:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        shell: bash
+        working-directory: jam-fit
+    steps:
+      - uses: actions/checkout@v4
+      - name: Expand checksum-verified source update
+        working-directory: .
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import base64, hashlib, json, lzma
+          parts=sorted(Path('.jam-fit-studio-transfer').glob('*.b64'))
+          if not parts:
+              print('Readable source already published')
+          else:
+              payload=''.join(p.read_text().strip() for p in parts)
+              assert hashlib.sha256(payload.encode()).hexdigest()=='cba8b2a73874de0c1bf494bc48b7d76b6bae523f57589571906ba5454e3ac20a', 'Transfer checksum mismatch'
+              bundle=json.loads(lzma.decompress(base64.b64decode(payload,validate=True)))
+              updates=dict(bundle['files'])
+              for name, patch in bundle['patches'].items():
+                  path=Path(name)
+                  assert not path.is_absolute() and '..' not in path.parts and path.parts[0]=='jam-fit'
+                  text=path.read_text()
+                  assert hashlib.sha256(text.encode()).hexdigest()==patch['sha256'], 'Source changed: '+name
+                  for start,end,replacement in reversed(patch['edits']):
+                      assert 0<=start<=end<=len(text)
+                      text=text[:start]+replacement+text[end:]
+                  assert hashlib.sha256(text.encode()).hexdigest()==patch['result'], 'Patch mismatch: '+name
+                  updates[name]=text
+              for name in updates:
+                  path=Path(name)
+                  assert not path.is_absolute() and '..' not in path.parts and path.parts[0]=='jam-fit'
+                  assert all(not p.is_symlink() for p in [path,*path.parents])
+              for name,text in updates.items():
+                  path=Path(name);path.parent.mkdir(parents=True,exist_ok=True);path.write_text(text)
+              print('Verified',len(updates),'source files')
+          PY
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Prepare exercise illustration tools
+        run: python3 -m pip install pillow playwright cairosvg
+      - name: Render matching original exercise GIFs
+        run: python3 scripts/generate-media.py
+      - name: Verify application and build web assets
+        run: |
+          mkdir -p output
+          npm test 2>&1 | tee output/unit-tests.txt
+          npm run build
+      - name: Verify real browser controls, saved progress and offline use
+        run: python3 tests/browser_test.py
+      - name: Publish only tested source and generated media
+        working-directory: .
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add jam-fit
+          if [ -d .jam-fit-studio-transfer ]; then git rm -r .jam-fit-studio-transfer; fi
+          if ! git diff --cached --quiet; then
+            git commit -m 'Publish tested JAM FIT Studio 2.0 interface and learning guides'
+            git push origin HEAD:jam-fit-app
+          fi
+          git archive --format=zip HEAD jam-fit > jam-fit/output/JAM-FIT-Studio-source.zip
+      - name: Stamp web assets with published source revision
+        run: npm run build
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v4
+        with:
+          log-accepted-android-sdk-licenses: false
+      - name: Install Android SDK packages
+        run: sdkmanager 'platforms;android-35' 'build-tools;35.0.0' > /dev/null
+      - name: Build and verify Studio APK
+        run: bash scripts/build-apk.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: JAM-FIT-Studio-2-Android-and-Web
+          path: |
+            jam-fit/output/JAM-FIT-preview.apk
+            jam-fit/output/JAM-FIT-Studio-source.zip
+            jam-fit/output/SHA256SUMS.txt
+            jam-fit/output/badging.txt
+            jam-fit/output/unit-tests.txt
+            jam-fit/output/browser-tests.json
+            jam-fit/output/screenshots
+            jam-fit/dist
+          retention-days: 30
