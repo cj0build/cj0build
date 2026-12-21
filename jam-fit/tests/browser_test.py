@@ -9,6 +9,12 @@ parser=argparse.ArgumentParser();parser.add_argument('--inline',action='store_tr
 shots=ROOT/'output/screenshots';shots.mkdir(parents=True,exist_ok=True)
 results=[]
 def record(name):results.append(name);print('PASS',name)
+def wait_checked(page, expression, timeout=10):
+    """Poll through CDP evaluation without page-side eval; preserve strict CSP."""
+    deadline=time.monotonic()+timeout
+    while not page.evaluate(expression):
+        if time.monotonic()>=deadline:raise AssertionError("Browser condition timed out: "+expression)
+        page.wait_for_timeout(50)
 server=None
 with sync_playwright() as p:
     exe=next((shutil.which(x) for x in ['chromium','google-chrome','chromium-browser'] if shutil.which(x)),None)
@@ -23,9 +29,9 @@ with sync_playwright() as p:
         html=re.sub(r'<link[^>]*>','',html)
         html=re.sub(r'<script[^>]*>.*?</script>','',html)
         page.set_content(html)
-        page.add_style_tag(content=(ROOT/'public/style.css').read_text())
+        page.add_style_tag(content=(ROOT/'public/style.css').read_text()+'\n'+(ROOT/'public/studio.css').read_text())
         parts=[]
-        for file in ['data.mjs','core.mjs','motion.mjs','app.mjs']:
+        for file in ['data.mjs','core.mjs','motion.mjs','coach.mjs','app.mjs']:
             src=(ROOT/'public'/file).read_text()
             src=re.sub(r'^import .*?;\n','',src,flags=re.M).replace('export ','')
             if file=='app.mjs':src='const esc=escapeHTML;\n'+src
@@ -45,6 +51,35 @@ with sync_playwright() as p:
         assert page.evaluate('document.documentElement.scrollWidth<=innerWidth+1')
     page.set_viewport_size({'width':390,'height':844});page.screenshot(path=str(shots/'mobile.png'),full_page=True)
     record('desktop and 320px/390px mobile layouts fit')
+    page.locator('[data-route="train"]').click();page.locator('[data-exercise="squat"]').click()
+    assert page.locator('[data-coach-step]').count()==3
+    assert page.locator('[data-coach-main]').get_attribute('data-playing')=='false'
+    page.locator('[data-coach-step="0.5"]').click()
+    assert abs(float(page.locator('[data-coach-main]').get_attribute('data-phase'))-.5)<.01
+    page.wait_for_timeout(100)
+    assert abs(float(page.locator('[data-coach-main]').get_attribute('data-phase'))-.5)<.01
+    record('reduced motion starts paused; choosing a teaching frame holds its exact pose')
+    page.locator('[data-coach-scrub]').fill('25')
+    assert abs(float(page.locator('[data-coach-main]').get_attribute('data-phase'))-.25)<.01
+    page.locator('[data-coach-scrub]').focus();page.locator('[data-coach-scrub]').press('ArrowRight')
+    assert abs(float(page.locator('[data-coach-main]').get_attribute('data-phase'))-.26)<.01
+    page.locator('[data-coach-speed="0.5"]').click()
+    assert page.locator('[data-coach-speed="0.5"]').get_attribute('aria-pressed')=='true'
+    page.locator('[data-coach-toggle]').click();page.wait_for_timeout(250)
+    assert page.locator('[data-coach-main]').get_attribute('data-playing')=='true'
+    page.locator('[data-coach-toggle]').click()
+    record('frame slider, half speed, explicit play and pause work')
+    for kind in ['squat','pushup','row','bridge','plank','boxing','march']:
+        page.locator('[data-route="train"]').click();page.locator('[data-exercise="'+kind+'"]').click()
+        page.locator('[data-coach-step="0.5"]').click()
+        assert page.locator('.coach-note').count()==2
+        for size in [320,390,768,1440]:
+            page.set_viewport_size({'width':size,'height':844})
+            assert page.evaluate('document.documentElement.scrollWidth<=innerWidth+1')
+        page.set_viewport_size({'width':390,'height':844})
+        page.locator('.demo').screenshot(path=str(shots/(kind+'-studio.png')))
+    record('all seven guides have teaching frames and easier-option cues without horizontal overflow')
+    page.locator('[data-route="today"]').click()
     page.locator('[data-action="start"]').click();page.locator('#modal input[type=checkbox]').check();page.locator('#modal button[type=submit]').click()
     assert page.locator('[data-action="set"]').is_visible()
     page.locator('[data-action="set"]').click();assert page.locator('[data-action="set"]').is_disabled()
@@ -74,12 +109,12 @@ with sync_playwright() as p:
     record('Arabic/RTL translation and narrow layout work')
     page.locator('[data-route="train"]').click();page.locator('[data-exercise="squat"]').click();page.screenshot(path=str(shots/'exercise.png'),full_page=True)
     if not args.inline:
-        page.locator('[data-action="gif"]').click();page.wait_for_function('document.querySelector(".demo img").naturalWidth>0')
+        page.locator('[data-action="gif"]').click();wait_checked(page,'document.querySelector(".demo img").naturalWidth>0')
         page.reload();page.locator('.main').wait_for()
         assert page.evaluate('JSON.parse(localStorage.getItem("jamfit.v1")).workouts.length')==1
         record('real browser reload preserves progress; GIF assets load')
         page.evaluate('navigator.serviceWorker.ready')
-        page.reload();page.wait_for_function('!!navigator.serviceWorker.controller')
+        page.reload();wait_checked(page,'!!navigator.serviceWorker.controller')
         context.set_offline(True);page.reload();page.locator('.main').wait_for();assert page.evaluate('JSON.parse(localStorage.getItem("jamfit.v1")).meals.length')==2
         record('service-worker offline reload retains app and logs')
     if args.inline:

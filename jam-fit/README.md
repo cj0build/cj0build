@@ -1,3 +1,9 @@
+# JAM FIT Studio 2.0
+
+Live: https://jam-fit.onrender.com
+
+See [Studio 2 release and migration notes](docs/STUDIO-2.md) for the redesigned guides, deployment, privacy, and side-by-side APK installation. The sections below describe the original foundation; Studio 2 notes take precedence.
+
 # JAM FIT
 A small, independent home-training companion with a curved red/black interface.
 
