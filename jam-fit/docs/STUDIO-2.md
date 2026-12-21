@@ -18,7 +18,8 @@ The original preview used an ephemeral signing key that is not available in this
 This is a test-signed preview, not a Play Store release. A stable private release-signing key is required for future in-place signed releases. No key is included in this repository. Device installation has not been physically tested.
 
 ## Publishing and privacy
-Render service `jam-fit` deploys `jam-fit-app`, root `jam-fit`, command `npm test && npm run build`, output `dist`. Hosting/source updates are automatic; personal logs are local to each browser/app and do not sync between devices. No database or paid web-service instance was created for this app. Render workspace bandwidth/build quotas still apply.
+Render service `jam-fit` deploys `jam-fit-app`, root `jam-fit`, command `npm test && npm run build`, output `dist`. Auto-deploy is configured for commits, but the Studio bot-authored source commit did not trigger a deployment during verification. An explicit deployment of source revision `24e8f52d9717e87b17c37df6a4c2cbe71c7ad90f` was confirmed live on 2026-12-21. Automatic publishing therefore must not be assumed proven; check the Render deployment status after future source updates.
+Personal logs are local to each browser/app and do not sync between devices. No database or paid web-service instance was created for this app. Render workspace bandwidth/build quotas still apply.
 
 ## Sources
 - Home strength basics: https://www.nhs.uk/live-well/exercise/strength-exercises/
@@ -27,4 +28,5 @@ Render service `jam-fit` deploys `jam-fit-app`, root `jam-fit`, command `npm tes
 - Render static hosting: https://render.com/docs/static-sites
 
 ## Verification
+Release verification passed 27 unit tests and 13 HTTP-browser checks, including controls, Arabic layout, persistent records, GIF loading and offline reopening. The Android build and signing verification succeeded. Artifact and APK SHA-256 values were checked after download. This is not a physical-device test or a guaranteed frame-rate measurement.
 Run `npm test`, `npm run build`, `python tests/browser_test.py` with Chromium installed. `--inline` additionally exercises simulated storage-denial recovery, but does not substitute for HTTP persistence/offline tests. `scripts/generate-media.py` regenerates original GIF assets. `scripts/build-apk.sh` builds/verifies the Android APK using SDK platform/build tools 35.
