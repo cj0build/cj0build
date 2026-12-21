@@ -48,6 +48,12 @@ jobs:
               for name,text in updates.items():
                   path=Path(name);path.parent.mkdir(parents=True,exist_ok=True);path.write_text(text)
               print('Verified',len(updates),'source files')
+          path=Path('jam-fit/tests/browser_test.py')
+          source=path.read_text()
+          if 'def wait_checked(' not in source:
+              helper='def wait_checked(page, expression, timeout=10):\n    """Poll through CDP evaluation without page-side eval; preserve strict CSP."""\n    deadline=time.monotonic()+timeout\n    while not page.evaluate(expression):\n        if time.monotonic()>=deadline:raise AssertionError("Browser condition timed out: "+expression)\n        page.wait_for_timeout(50)\n'
+              source=source.replace('server=None\n',helper+'server=None\n',1).replace('page.wait_for_function(','wait_checked(page,')
+              path.write_text(source)
           PY
       - uses: actions/setup-node@v4
         with:
@@ -76,7 +82,7 @@ jobs:
           fi
           git archive --format=zip HEAD jam-fit > jam-fit/output/JAM-FIT-Studio-source.zip
       - name: Stamp web assets with published source revision
-        run: npm run build
+        run: GITHUB_SHA="$(git rev-parse HEAD)" npm run build
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -90,6 +96,7 @@ jobs:
       - name: Build and verify Studio APK
         run: bash scripts/build-apk.sh
       - uses: actions/upload-artifact@v4
+        if: always()
         with:
           name: JAM-FIT-Studio-2-Android-and-Web
           path: |
