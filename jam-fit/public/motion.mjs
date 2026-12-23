@@ -105,12 +105,13 @@ export function drawPose(canvas,kind,phase=0,options={}){
 let frame=0,cleanup=()=>{},position=.04,speed=1,playing=true,lastKind='';
 export function mountMotion(enabled=true){
  cleanup();cancelAnimationFrame(frame);
- const root=document.querySelector('#view')||document,canvases=[...document.querySelectorAll('canvas[data-motion]')],main=root.querySelector('[data-coach-main]');
+ const root=document.querySelector('#focus-modal[open]')||document.querySelector('#view')||document,canvases=[...root.querySelectorAll('canvas[data-motion]')],main=root.querySelector('[data-coach-main]');
  const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
  if(main&&lastKind!==main.dataset.motion){position=.04;playing=!reduced;lastKind=main.dataset.motion}
  let last=performance.now(),lastDraw=0,disposed=false;
  const scrub=root.querySelector('[data-coach-scrub]'),toggle=root.querySelector('[data-coach-toggle]');
  function labels(){
+  root.querySelectorAll('[data-coach-step]').forEach(b=>b.setAttribute('aria-pressed',String(!playing&&Math.abs(Number(b.dataset.coachStep)-position)<.001)));
   if(main){main.dataset.phase=String(position);main.dataset.playing=String(playing&&enabled)}
   if(toggle){toggle.setAttribute('aria-pressed',String(playing&&enabled));toggle.textContent=playing&&enabled?toggle.dataset.pause:toggle.dataset.play;toggle.disabled=!enabled;}
   root.querySelectorAll('[data-coach-speed]').forEach(b=>b.setAttribute('aria-pressed',String(Number(b.dataset.coachSpeed)===speed)));

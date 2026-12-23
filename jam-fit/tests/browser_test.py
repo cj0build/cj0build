@@ -29,9 +29,9 @@ with sync_playwright() as p:
         html=re.sub(r'<link[^>]*>','',html)
         html=re.sub(r'<script[^>]*>.*?</script>','',html)
         page.set_content(html)
-        page.add_style_tag(content=(ROOT/'public/style.css').read_text()+'\n'+(ROOT/'public/studio.css').read_text())
+        page.add_style_tag(content=(ROOT/'public/style.css').read_text()+'\n'+(ROOT/'public/studio.css').read_text()+'\n'+(ROOT/'public/refine.css').read_text())
         parts=[]
-        for file in ['data.mjs','core.mjs','motion.mjs','coach.mjs','app.mjs']:
+        for file in ['data.mjs','core.mjs','upgrade.mjs','motion.mjs','coach.mjs','app.mjs']:
             src=(ROOT/'public'/file).read_text()
             src=re.sub(r'^import .*?;\n','',src,flags=re.M).replace('export ','')
             if file=='app.mjs':src='const esc=escapeHTML;\n'+src

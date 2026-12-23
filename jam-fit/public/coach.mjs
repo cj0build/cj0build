@@ -10,4 +10,4 @@ export const coach={
  march:{equipment:b('Clear floor space','مساحة خالية'),phases:b(['Stand tall','Alternate steps','Keep it easy'],['قف باستقامة','بدّل الخطوات','حافظ على السهولة']),focus:b('Comfortable steps','خطوات مريحة'),avoid:b('Avoid high, forced knee lifts or moving faster than comfortable.','تجنّب رفع الركبتين بقوة أو الحركة بسرعة غير مريحة.'),easier:b('Use small steps near a stable support when needed.','استخدم خطوات صغيرة قرب مسند ثابت عند الحاجة.')}
 };
 export const LIVE_URL='https://jam-fit.onrender.com';
-export const VERSION='2.0.0';
+export const VERSION='2.1.0';
