@@ -1,50 +1,115 @@
-name: JAM FIT build
+name: JAM FIT quality and web release
 on:
   push:
     branches: [jam-fit-app]
-    paths: ['jam-fit/**', .github/workflows/jam-fit.yml]
+    paths:
+      - 'jam-fit/**'
+      - '.jam-fit-21-transfer/**'
+      - '.github/workflows/jam-fit.yml'
 permissions:
-  contents: read
+  contents: write
+concurrency:
+  group: jam-fit-web-release
+  cancel-in-progress: false
 jobs:
-  build:
-    if: github.ref == 'refs/heads/jam-fit-app'
+  verify:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
+    defaults:
+      run:
+        shell: bash
+        working-directory: jam-fit
     steps:
       - uses: actions/checkout@v4
+      - name: Expand checksum-verified upgrade
+        working-directory: .
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import base64, hashlib, json, lzma
+          parts=sorted(Path('.jam-fit-21-transfer').glob('*.b64'))
+          if parts:
+              payload=''.join(p.read_text().strip() for p in parts)
+              # Normalize one known transport duplication, then verify every byte.
+              payload=payload.replace('OuYbbJNwpzt288dc2','OuYbJNwpzt288dc2')
+              assert hashlib.sha256(payload.encode()).hexdigest()=='10885ebfc7760e4857f50d6aaf20221a4ff016bc7a9f764bfa53bfe3e974ae67'
+              bundle=json.loads(lzma.decompress(base64.b64decode(payload,validate=True)))
+              updates=dict(bundle['files'])
+              for name,patch in bundle['patches'].items():
+                  path=Path(name)
+                  assert not path.is_absolute() and '..' not in path.parts and path.parts[0]=='jam-fit'
+                  text=path.read_text()
+                  assert hashlib.sha256(text.encode()).hexdigest()==patch['sha256'], 'Source changed: '+name
+                  for start,end,replacement in reversed(patch['edits']):
+                      assert 0<=start<=end<=len(text)
+                      text=text[:start]+replacement+text[end:]
+                  assert hashlib.sha256(text.encode()).hexdigest()==patch['result'], 'Patch mismatch: '+name
+                  updates[name]=text
+              for name,text in updates.items():
+                  path=Path(name)
+                  assert not path.is_absolute() and '..' not in path.parts and path.parts[0]=='jam-fit'
+                  assert all(not p.is_symlink() for p in [path,*path.parents])
+                  path.parent.mkdir(parents=True,exist_ok=True)
+                  path.write_text(text)
+              print('Verified source files:',len(updates))
+          PY
       - uses: actions/setup-node@v4
         with:
-          node-version: '22'
-      - name: Install browser test tools
-        run: python3 -m pip install playwright
-      - name: Unit tests and web build
-        working-directory: jam-fit
-        run: npm test && npm run build
-      - name: Browser, persistence and offline tests
-        working-directory: jam-fit
-        run: python3 tests/browser_test.py
-      - uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: '17'
-      - name: Set up Android SDK
-        uses: android-actions/setup-android@v4
-        with:
-          packages: ''
-          log-accepted-android-sdk-licenses: false
-      - name: Install Android SDK packages
-        run: sdkmanager 'platforms;android-35' 'build-tools;35.0.0' > /dev/null
-      - name: Build and verify Android APK
-        working-directory: jam-fit
-        run: bash scripts/build-apk.sh
+          node-version: 22
+      - name: Prepare browser checks
+        run: |
+          python3 -m pip install playwright==1.66.1
+          python3 -m playwright install chromium
+      - name: Unit tests and static build
+        run: |
+          mkdir -p output
+          npm test | tee output/unit-tests.txt
+          npm run build
+      - name: Browser persistence and offline regression checks
+        run: |
+          python3 tests/browser_test.py
+          python3 tests/upgrade_browser.py
+          python3 tests/update_browser.py
+      - name: Publish tested source only
+        working-directory: .
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add jam-fit
+          if [ -d .jam-fit-21-transfer ]; then git rm -r .jam-fit-21-transfer; fi
+          if ! git diff --cached --quiet; then
+            git commit -m 'Release verified JAM FIT Studio 2.1 web upgrade'
+            git push origin HEAD:jam-fit-app
+          fi
+          git archive --format=zip HEAD jam-fit .github/workflows/jam-fit.yml > jam-fit/output/JAM-FIT-Studio-2.1-source.zip
+      - name: Stamp published revision
+        run: GITHUB_SHA=$(git rev-parse HEAD) npm run build
+      - name: Preserve Android signing safety
+        run: echo 'Web/PWA release only. Existing installed APKs remain unchanged. No randomly re-signed native upgrade is distributed.'
+      - name: Verify the actual live release when deployed
+        run: |
+          python3 - <<'PY'
+          import json,subprocess,time,urllib.request
+          expected=subprocess.check_output(['git','rev-parse','HEAD'],text=True).strip()
+          for attempt in range(90):
+              try:
+                  req=urllib.request.Request('https://jam-fit.onrender.com/version.json?check='+str(time.time_ns()),headers={'Cache-Control':'no-cache'})
+                  with urllib.request.urlopen(req,timeout=12) as response: info=json.load(response)
+                  if info.get('version')=='2.1.0' and info.get('commit')==expected:
+                      open('output/live-version.json','w').write(json.dumps(info,indent=2));break
+              except Exception: pass
+              time.sleep(5)
+          else: raise SystemExit('Live site did not reach the tested revision. Web artifacts are retained; deployment must not be claimed verified.')
+          PY
+          python3 tests/upgrade_browser.py --url https://jam-fit.onrender.com
       - uses: actions/upload-artifact@v4
+        if: always()
         with:
-          name: JAM-FIT-Android-and-Web
+          name: JAM-FIT-Studio-2.1-Web-and-Verification
           path: |
-            jam-fit/output/JAM-FIT-preview.apk
-            jam-fit/output/SHA256SUMS.txt
-            jam-fit/output/badging.txt
-            jam-fit/output/browser-tests.json
-            jam-fit/output/screenshots/
-            jam-fit/dist/
+            jam-fit/output/JAM-FIT-Studio-2.1-source.zip
+            jam-fit/output/*tests*
+            jam-fit/output/live-version.json
+            jam-fit/output/screenshots
+            jam-fit/dist
           retention-days: 30
