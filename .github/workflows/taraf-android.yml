@@ -1,0 +1,63 @@
+name: Taraf Android preview
+on:
+  push:
+    branches: [taraf-store-app]
+    paths:
+      - .github/workflows/taraf-android.yml
+      - taraf-store/android/**
+      - taraf-store/tools/build-android.sh
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: taraf-android-preview
+  cancel-in-progress: false
+jobs:
+  apk:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    env:
+      STORE_URL: https://taraf-golden-threads.onrender.com
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: taraf-store-app
+      - name: Verify web and Android URL logic
+        working-directory: taraf-store
+        run: |
+          node --test test/*.test.mjs
+          mkdir -p android/build/test
+          javac -d android/build/test android/app/src/main/java/com/taraf/store/UrlPolicy.java android/test/UrlPolicyTest.java
+          java -cp android/build/test UrlPolicyTest
+      - name: Compile and verify preview APK
+        working-directory: taraf-store
+        run: |
+          test -f "$ANDROID_HOME/platforms/android-36/android.jar"
+          test -x "$ANDROID_HOME/build-tools/36.0.0/aapt2"
+          bash tools/build-android.sh
+          mkdir -p docs/verification
+          {
+            printf 'Built from source commit: %s\n' "$GITHUB_SHA"
+            printf 'Store origin: %s\n' "$STORE_URL"
+            printf 'Device testing: not performed by this compilation job.\n'
+            cat android/build/package/signature-verification.txt
+            cat android/build/package/apk-metadata.txt
+            cat public/downloads/taraf-store-preview.apk.sha256
+          } > docs/verification/android-build.txt
+      - name: Save downloadable build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Taraf-Android-Preview
+          path: |
+            taraf-store/public/downloads/taraf-store-preview.apk
+            taraf-store/public/downloads/taraf-store-preview.apk.sha256
+            taraf-store/docs/verification/android-build.txt
+          retention-days: 14
+      - name: Publish verified APK to store downloads
+        run: |
+          git config user.name 'Taraf Build'
+          git config user.email '106319982+cj0build@users.noreply.github.com'
+          git add taraf-store/public/downloads taraf-store/android/app/src/main/res/values/strings.xml taraf-store/docs/verification/android-build.txt
+          if git diff --cached --quiet; then exit 0; fi
+          git commit -m 'Publish signature-verified Taraf Android preview'
+          git push origin HEAD:taraf-store-app
