@@ -30,7 +30,8 @@ rm -rf "$B/assets/web/downloads"
 "$BT/aapt2" link -o "$B/base.apk" --manifest android/app/src/main/AndroidManifest.xml \
   -I "$SDK/platforms/android-36/android.jar" --java "$B/generated" -A "$B/assets" "$B/resources.zip"
 find android/app/src/main/java "$B/generated" -name '*.java' > "$B/sources.txt"
-javac -source 8 -target 8 -Xlint:-options -bootclasspath "$SDK/platforms/android-36/android.jar" -d "$B/classes" @"$B/sources.txt"
+# Compile Java 8 language features against JDK release symbols; D8 handles Android desugaring.
+javac --release 8 -classpath "$SDK/platforms/android-36/android.jar" -d "$B/classes" @"$B/sources.txt"
 jar cf "$B/classes.jar" -C "$B/classes" .
 "$BT/d8" --lib "$SDK/platforms/android-36/android.jar" --min-api 26 --output "$B/dex" "$B/classes.jar"
 cp "$B/base.apk" "$B/unsigned.apk"
