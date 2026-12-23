@@ -1,0 +1,130 @@
+name: Taraf live browser checks
+on:
+  push:
+    branches: [taraf-store-app]
+    paths:
+      - .github/workflows/taraf-live-qa.yml
+      - taraf-store/public/**
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      STORE_URL: https://taraf-golden-threads.onrender.com
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: taraf-store-app
+      - name: Install isolated browser test library
+        run: |
+          mkdir -p "$RUNNER_TEMP/taraf-qa" "$RUNNER_TEMP/taraf-qa-output"
+          npm install --prefix "$RUNNER_TEMP/taraf-qa" --no-audit --no-fund playwright@1.57.0
+          command -v google-chrome
+      - name: Check live application in Chrome
+        run: |
+          cat > "$RUNNER_TEMP/taraf-qa/test.cjs" <<'JS'
+          const {chromium}=require('playwright');
+          const assert=require('node:assert/strict');
+          const fs=require('node:fs');
+          const crypto=require('node:crypto');
+          (async()=>{
+            const url=process.env.STORE_URL, out=process.env.RUNNER_TEMP+'/taraf-qa-output';
+            const checks=[],errors=[];
+            const browser=await chromium.launch({executablePath:'/usr/bin/google-chrome',headless:true,args:['--no-sandbox']});
+            try {
+              const context=await browser.newContext({viewport:{width:1440,height:1000},reducedMotion:'reduce'});
+              const page=await context.newPage();page.on('pageerror',e=>errors.push(e.message));
+              const response=await page.goto(url,{waitUntil:'networkidle',timeout:60000});
+              assert.equal(response.status(),200);
+              assert.equal(await page.locator('.product').count(),8);
+              assert.equal(await page.locator('html').getAttribute('dir'),'rtl');
+              checks.push('Live HTTPS Arabic storefront renders eight ranges');
+              await page.evaluate(()=>window.scrollTo(0,document.body.scrollHeight));
+              await page.waitForFunction(()=>Array.from(document.images).every(i=>i.complete&&i.naturalWidth>0));
+              await page.evaluate(()=>window.scrollTo(0,0));
+              checks.push('All supplied storefront images load from the live host');
+              await page.screenshot({path:out+'/desktop-ar.png',fullPage:true});
+              await page.locator('#search').fill('ارضيات');assert.equal(await page.locator('.product').count(),2);
+              await page.locator('[data-action=reset]').first().click();
+              await page.locator('[data-action=category][data-id=hotel]').click();assert.equal(await page.locator('.product').count(),3);
+              await page.locator('[data-action=reset]').first().click();checks.push('Arabic search and collection filters work on the live site');
+              await page.locator('[data-action=save][data-id=office]').click();await page.reload({waitUntil:'networkidle'});
+              assert.equal(await page.locator('[data-action=save][data-id=office]').getAttribute('aria-pressed'),'true');
+              checks.push('Favourites persist through a real browser reload');
+              await page.locator('[data-action=add][data-id=office]').click();await page.locator('header [data-action=basket]').click();
+              await page.locator('[data-area=office]').fill('24.5');await page.locator('#customer-name').fill('QA synthetic name');
+              await page.locator('[data-action=close]').click();await page.reload({waitUntil:'networkidle'});
+              await page.locator('header [data-action=basket]').click();
+              assert.equal(await page.locator('[data-area=office]').inputValue(),'24.5');
+              assert.equal(await page.locator('#customer-name').inputValue(),'');
+              await page.keyboard.press('Escape');assert.equal(await page.locator('#modal').isVisible(),false);
+              checks.push('Quote basket persists; customer name does not; Escape closes dialogs');
+              await page.locator('#about [data-action=calculator]').click();
+              assert.match(await page.locator('#calc-total').innerText(),/21.4/);
+              await page.locator('#calc-length').fill('-1');assert.equal(await page.locator('#calc-apply').isDisabled(),true);
+              await page.locator('#calc-length').fill('5');await page.locator('[data-action=apply-area]').click();
+              assert.equal(await page.locator('[data-area=office]').inputValue(),'21.4');await page.keyboard.press('Escape');
+              checks.push('Area calculation, validation and transfer into the quote work');
+              await page.locator('[data-action=studio]').first().click();await page.locator('[data-action=palette][data-id=sage]').click();
+              assert.equal(await page.locator('[data-action=palette][data-id=sage]').getAttribute('aria-pressed'),'true');
+              await page.screenshot({path:out+'/material-studio.png'});await page.keyboard.press('Escape');
+              checks.push('Interactive material-colour study works');
+              await page.locator('[data-action=language]').click();assert.equal(await page.locator('html').getAttribute('dir'),'ltr');
+              assert.match(await page.locator('h1').innerText(),/Every space/);
+              await page.screenshot({path:out+'/desktop-en.png',fullPage:true});
+              await page.locator('[data-action=next]').click();assert.equal(await page.locator('#scene-number').innerText(),'02');
+              checks.push('English LTR mode and showroom carousel work');
+              for(const width of [320,360,390,768,1024,1440]){
+                await page.setViewportSize({width,height:844});
+                const d=await page.evaluate(()=>[document.documentElement.scrollWidth,innerWidth]);
+                assert.ok(d[0]<=d[1],`Overflow at ${width}px: ${d}`);
+              }
+              checks.push('No horizontal overflow at six viewport widths from 320 to 1440px');
+              await page.evaluate(async()=>{await navigator.serviceWorker.ready;});
+              await page.reload({waitUntil:'networkidle'});
+              assert.equal(await page.evaluate(()=>!!navigator.serviceWorker.controller),true);
+              await context.setOffline(true);await page.reload({waitUntil:'domcontentloaded'});await page.waitForSelector('.product');
+              assert.equal(await page.locator('.product').count(),8);assert.equal(await page.locator('#offline').isVisible(),true);
+              await context.setOffline(false);checks.push('PWA service worker supports a genuine offline page reload');
+              const mobile=await browser.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true,reducedMotion:'reduce'});
+              const m=await mobile.newPage();await m.goto(url,{waitUntil:'networkidle'});
+              await m.evaluate(()=>window.scrollTo(0,document.body.scrollHeight));
+              await m.waitForFunction(()=>Array.from(document.images).every(i=>i.complete&&i.naturalWidth>0));
+              await m.evaluate(()=>window.scrollTo(0,0));await m.screenshot({path:out+'/mobile-ar.png',fullPage:true});
+              await m.locator('[data-action=add][data-id=office]').click();await m.locator('.mobile-nav [data-action=basket]').click();
+              assert.equal(await m.locator('.cart-item').count(),1);await m.keyboard.press('Escape');
+              checks.push('Mobile touch layout and basket navigation work');
+              const draft=await browser.newContext({serviceWorkers:'block'});let captured='';
+              await draft.route('https://wa.me/**',async route=>{captured=route.request().url();await route.fulfill({contentType:'text/html',body:'QA intercepted draft; nothing was sent.'});});
+              const d=await draft.newPage();await d.goto(url,{waitUntil:'networkidle'});
+              await d.locator('[data-action=add][data-id=office]').click();await d.locator('header [data-action=basket]').click();
+              await d.locator('#quote-consent').check();await d.locator('#quote-form [type=submit]').click();
+              await d.waitForURL('https://wa.me/**');assert.equal(new URL(captured).pathname,'/966552997869');
+              assert.ok(new URL(captured).searchParams.get('text').includes('طلب عرض سعر'));
+              checks.push('WhatsApp quotation URL is correctly encoded; request intercepted, no message sent');
+              const apkRes=await fetch(url+'/downloads/taraf-store-preview.apk');assert.equal(apkRes.status,200);
+              const bytes=Buffer.from(await apkRes.arrayBuffer());assert.equal(bytes.subarray(0,2).toString(),'PK');
+              const checksum=(await (await fetch(url+'/downloads/taraf-store-preview.apk.sha256')).text()).trim().split(/\s+/)[0];
+              assert.equal(crypto.createHash('sha256').update(bytes).digest('hex'),checksum);
+              fs.writeFileSync(out+'/Taraf-Store-Preview.apk',bytes);
+              checks.push('Published APK downloads successfully and matches its SHA-256 checksum');
+              assert.deepEqual(errors,[]);checks.push('No uncaught browser JavaScript errors');
+              const report={site:url,checkedAt:new Date().toISOString(),passed:checks.length,checks,apkBytes:bytes.length,apkSha256:checksum,browserErrors:errors,limitations:['Android APK signature and packaging verified separately; no physical-device or emulator installation test.','No payment processing or backend order creation exists in this quotation MVP.']};
+              fs.writeFileSync(out+'/live-qa.json',JSON.stringify(report,null,2));console.log(JSON.stringify(report,null,2));
+            } finally {await browser.close();}
+          })().catch(e=>{console.error(e);process.exit(1);});
+          JS
+          node "$RUNNER_TEMP/taraf-qa/test.cjs"
+      - name: Bundle exact source snapshot without signing keys
+        run: |
+          zip -q -r "$RUNNER_TEMP/taraf-qa-output/Taraf-Store-Source.zip" taraf-store .github/workflows/taraf-android.yml .github/workflows/taraf-live-qa.yml -x '*/.preview-signing/*' '*/android/build/*' '*/dist/*' '*.jks' '*.keystore'
+      - name: Save verification and downloads
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: Taraf-Live-Verification
+          path: ${{ runner.temp }}/taraf-qa-output
+          retention-days: 14
