@@ -1,0 +1,9 @@
+dist/
+node_modules/
+android/build/
+*.keystore
+*.jks
+local.properties
+.superpowers/
+.DS_Store
+.preview-signing/

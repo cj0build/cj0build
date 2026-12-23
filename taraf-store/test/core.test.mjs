@@ -1,0 +1,17 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {calculateArea, filterProducts, safeState, quoteMessage, whatsappURL, sanitizeBasket} from '../public/core.mjs';
+const products=[{id:'office',name:{ar:'سجاد المكاتب',en:'Office carpets'},category:'office'},{id:'wood',name:{ar:'أرضيات باركيه',en:'Parquet flooring'},category:'flooring'}];
+test('area includes explicit waste allowance',()=>assert.deepEqual(calculateArea(5,4,10),{net:20,total:22,waste:10}));
+test('invalid dimensions fail instead of producing NaN',()=>{for(const v of [0,-1,Infinity,'abc',1001])assert.throws(()=>calculateArea(v,4,5));});
+test('unreasonable waste fails',()=>assert.throws(()=>calculateArea(4,4,99)));
+test('decimal area rounds up to two places',()=>assert.equal(calculateArea(3.333,2,0).total,6.67));
+test('English search ignores case',()=>assert.equal(filterProducts(products,'all','OFFICE')[0].id,'office'));
+test('Arabic search normalizes alif',()=>assert.equal(filterProducts(products,'all','ارضيات')[0].id,'wood'));
+test('category filter combines with text',()=>assert.equal(filterProducts(products,'office','wood').length,0));
+test('malformed persisted state recovers',()=>assert.deepEqual(safeState('{bad',products),{lang:'ar',basket:[],favourites:[]}));
+test('unknown IDs and invalid area are discarded',()=>assert.deepEqual(sanitizeBasket([{id:'fake',area:10},{id:'office',area:-1},{id:'office',area:20}],products),[{id:'office',area:20}]));
+test('invalid storage shapes recover',()=>{const s=safeState('{"basket":"x","favourites":42,"lang":"fr"}',products);assert.equal(s.lang,'ar');assert.deepEqual(s.basket,[]);});
+test('quote is explicitly an enquiry with no fabricated total',()=>{const m=quoteMessage([{id:'office',area:20}],products,{name:'نور',city:'الخبر'},'ar');assert.ok(m.includes('طلب عرض سعر'));assert.ok(m.includes('20'));assert.ok(m.includes('نور'));assert.ok(!m.includes('SAR'));});
+test('URL safely encodes punctuation and Arabic',()=>{const u=new URL(whatsappURL('966552997869','ترف & office?'));assert.equal(u.hostname,'wa.me');assert.equal(u.searchParams.get('text'),'ترف & office?');});
+test('invalid WhatsApp destination is rejected',()=>assert.throws(()=>whatsappURL('javascript:x','hello')));

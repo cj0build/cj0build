@@ -1,0 +1,20 @@
+{
+  "passed": 13,
+  "checks": [
+    "Arabic startup renders eight ranges",
+    "Arabic normalized search finds flooring",
+    "Hospitality filter gives three ranges",
+    "Favourites restore from serialized state",
+    "Basket restores but customer name is not persisted",
+    "Escape closes dialog",
+    "Area estimate and invalid-input blocking work",
+    "Interactive material palette works",
+    "English switches content and layout direction",
+    "Showroom carousel works",
+    "No horizontal overflow at 320–1440 pixels",
+    "Offline UI responds to offline event",
+    "No browser JavaScript errors in rendering fixture"
+  ],
+  "browserErrors": [],
+  "scope": "In-memory Chromium rendering fixture with data-URI assets and memory-backed localStorage. Navigation was restricted by environment; real-host HTTP, service-worker lifecycle and native-device behavior are not covered."
+}

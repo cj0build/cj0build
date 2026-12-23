@@ -1,0 +1,8 @@
+# Taraf Store v1 design
+User delegates production decisions. Deliver a lightweight Arabic-first bilingual flooring catalogue, installable web app, Android APK, GitHub source and free-tier Render hosting. Use provided green/gold logo and catalogue imagery. RDX is interaction inspiration, not copied assets or code.
+
+Use dependency-free HTML/CSS/ES modules. Desktop premium split-screen showroom; mobile bottom navigation, collection filtering, text search, product details, favourites, area calculator, persistent quote basket and explicit WhatsApp handoff. Sample scenes/colours are visual inspiration, not actual inventory promises. Collections and contact details derive from supplied company files. No invented prices, discounts, reviews, branch addresses, delivery promises or payment status. Quote request only, no card payments, accounts or backend order claims.
+
+Render static site with Git-triggered deployments, no paid resources. Android native Java WebView with secure HTTPS asset origin, offline packaged fallback and live Render site. No dangerous JS bridge, cleartext traffic or unneeded device permissions. Private source on dedicated taraf-store branch in previously empty cj0build/cj; do not modify any existing project.
+
+Website stores only basket/favourites/language on device. Names/project data entered for WhatsApp are not stored on a server. User must explicitly send in WhatsApp. Accessibility: RTL, keyboard, dialog focus, reduced-motion support, responsive layout, useful offline state. Images optimized; avoid heavy 3D framework. Public source bundle excludes signing secrets and user private unrelated files.
