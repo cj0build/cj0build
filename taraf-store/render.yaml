@@ -1,8 +1,10 @@
 services:
   - type: web
-    name: taraf-store
+    name: taraf-golden-threads
     runtime: static
-    branch: taraf-store
+    repo: https://github.com/cj0build/cj0build
+    branch: taraf-store-app
+    rootDir: taraf-store
     buildCommand: node --test test/*.test.mjs && node tools/build.mjs
     staticPublishPath: ./dist
     autoDeployTrigger: commit
