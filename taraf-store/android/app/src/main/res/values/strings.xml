@@ -1,4 +1,5 @@
+<?xml version='1.0' encoding='utf-8'?>
 <resources>
   <string name="app_name">ترف | Taraf</string>
-  <string name="store_origin">https://taraf-store.onrender.com</string>
+  <string name="store_origin">https://taraf-golden-threads.onrender.com</string>
 </resources>

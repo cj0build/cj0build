@@ -1,0 +1,37 @@
+Built from source commit: 2a7b74f2cffbbc3eb5e9af515102806afab2504e
+Store origin: https://taraf-golden-threads.onrender.com
+Device testing: not performed by this compilation job.
+Verifies
+Verified using v1 scheme (JAR signing): false
+Verified using v2 scheme (APK Signature Scheme v2): true
+Verified using v3 scheme (APK Signature Scheme v3): true
+Verified using v3.1 scheme (APK Signature Scheme v3.1): false
+Verified using v4 scheme (APK Signature Scheme v4): false
+Verified for SourceStamp: false
+Number of signers: 1
+Signer #1 certificate DN: CN=Taraf Preview, O=Taraf Development, C=SA
+Signer #1 certificate SHA-256 digest: 3c2898dbfb8f8bcb6ba51c9642221e7be0c6b39075eb25c6d79d55e2f7060484
+Signer #1 certificate SHA-1 digest: 88cdc13ee4ec9ccd5341ba8cb460670739d2bf10
+Signer #1 certificate MD5 digest: 6484e018823c3fafdcf5a2ce507c9181
+Signer #1 key algorithm: RSA
+Signer #1 key size (bits): 2048
+Signer #1 public key SHA-256 digest: b882fc54a79df1763655d2588b4f9377a297bbec63791afc05de38b55838c44d
+Signer #1 public key SHA-1 digest: 40a970f153efd1a0a7d403ef96a6cfbd87b702f1
+Signer #1 public key MD5 digest: 76113fbeb9361fc5562dbe8831c9bb41
+package: name='com.taraf.store' versionCode='1' versionName='1.0-preview' platformBuildVersionName='16' platformBuildVersionCode='36' compileSdkVersion='36' compileSdkVersionCodename='16'
+minSdkVersion:'26'
+targetSdkVersion:'36'
+uses-permission: name='android.permission.INTERNET'
+application-label:'ترف | Taraf'
+application-icon-160:'res/drawable/app_icon.png'
+application: label='ترف | Taraf' icon='res/drawable/app_icon.png'
+launchable-activity: name='com.taraf.store.MainActivity'  label='' icon=''
+feature-group: label=''
+  uses-feature: name='android.hardware.faketouch'
+  uses-implied-feature: name='android.hardware.faketouch' reason='default feature for all apps'
+main
+supports-screens: 'small' 'normal' 'large' 'xlarge'
+supports-any-density: 'true'
+locales: '--_--'
+densities: '160'
+31778581dba4f5184b888dc2b2f80a32335b369cdc1e0aa45a2295828ed87fee  public/downloads/taraf-store-preview.apk
