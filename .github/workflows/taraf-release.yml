@@ -1,0 +1,89 @@
+name: Taraf verified APK release
+on:
+  push:
+    branches: [taraf-store-app, taraf-release-review]
+    paths:
+      - .github/workflows/taraf-release.yml
+      - taraf-store/**
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: taraf-release-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  verify-and-publish:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Verify business logic and Android URL policy
+        working-directory: taraf-store
+        run: |
+          node --test test/*.test.mjs
+          mkdir -p android/build/test
+          javac -d android/build/test android/app/src/main/java/com/taraf/store/UrlPolicy.java android/test/UrlPolicyTest.java
+          java -cp android/build/test UrlPolicyTest
+          node tools/build.mjs
+      - name: Verify original APK checksum and signing certificate
+        working-directory: taraf-store
+        run: |
+          node --input-type=module <<'JS'
+          import {RELEASE} from './public/release.mjs';
+          import {readFileSync,appendFileSync} from 'node:fs';
+          import {createHash} from 'node:crypto';
+          const bytes=readFileSync('public/downloads/taraf-store-preview.apk');
+          if(createHash('sha256').update(bytes).digest('hex')!==RELEASE.apkSha256||bytes.length!==RELEASE.apkBytes)throw Error('APK integrity mismatch');
+          if(!/^taraf-v\d+\.\d+\.\d+-preview$/.test(RELEASE.tag))throw Error('Invalid preview tag');
+          appendFileSync(process.env.GITHUB_ENV,`TAG=${RELEASE.tag}\nVERSION=${RELEASE.version}\nCERTIFICATE=${RELEASE.certificateSha256}\n`);
+          JS
+          mkdir -p qa-output
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --verbose --print-certs public/downloads/taraf-store-preview.apk | tee qa-output/apk-verification.txt
+      - name: Check expected signing identity
+        working-directory: taraf-store
+        run: |
+          grep -F "Signer #1 certificate SHA-256 digest: $CERTIFICATE" qa-output/apk-verification.txt
+      - name: Install isolated browser test dependency
+        run: python3 -m pip install --disable-pip-version-check playwright==1.57.0
+      - name: Check desktop, mobile, sharing, comparisons and offline support
+        working-directory: taraf-store
+        run: |
+          node tools/serve.mjs > /tmp/taraf-server.log 2>&1 &
+          SERVER_PID=$!
+          trap 'kill "$SERVER_PID" || true' EXIT
+          for i in $(seq 1 20); do curl -fsS http://127.0.0.1:4173/ > /dev/null && break; sleep 1; done
+          python3 tools/browser-check.py --out qa-output
+      - name: Prepare versioned release assets
+        if: github.ref == 'refs/heads/taraf-store-app'
+        run: |
+          mkdir -p release
+          cp taraf-store/public/downloads/taraf-store-preview.apk release/Taraf-Store-Preview.apk
+          cp taraf-store/qa-output/report.json release/Browser-Verification.json
+          cp taraf-store/qa-output/apk-verification.txt release/APK-Verification.txt
+          git archive --format=zip -o release/Taraf-Store-Source.zip HEAD taraf-store .github/workflows/taraf-android.yml .github/workflows/taraf-release.yml .github/workflows/taraf-live-qa.yml
+          (cd release && sha256sum *.apk *.zip *.json *.txt > SHA256SUMS.txt)
+      - name: Publish GitHub prerelease without replacing existing assets
+        if: github.ref == 'refs/heads/taraf-store-app'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
+            echo 'Release already exists; verifying without overwriting.'
+          else
+            gh release create "$TAG" release/* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease --latest=false --title "Taraf Store v$VERSION Preview" --notes-file taraf-store/docs/RELEASE_NOTES.md
+          fi
+          mkdir -p verified-download
+          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern Taraf-Store-Preview.apk --dir verified-download
+          cmp release/Taraf-Store-Preview.apk verified-download/Taraf-Store-Preview.apk
+          gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json url,tagName,assets,isPrerelease > taraf-store/qa-output/github-release.json
+      - name: Save verification evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: Taraf-Release-Verification-${{ github.run_number }}
+          path: taraf-store/qa-output/
+          retention-days: 14

@@ -1,0 +1,13 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {PRODUCTS} from '../public/catalogue.mjs';
+import {toggleComparison,parseCollectionLink,collectionURL} from '../public/experience-core.mjs';
+test('comparison adds a valid range without mutating input',()=>{const before=['office'];assert.deepEqual(toggleComparison(before,'nylon',PRODUCTS),['office','nylon']);assert.deepEqual(before,['office']);});
+test('comparison toggles an existing range off',()=>assert.deepEqual(toggleComparison(['office','nylon'],'office',PRODUCTS),['nylon']));
+test('comparison is limited to three unique ranges',()=>assert.deepEqual(toggleComparison(['office','nylon','parquet'],'vinyl',PRODUCTS),['office','nylon','parquet']));
+test('comparison ignores corrupt shapes and unknown IDs',()=>{assert.deepEqual(toggleComparison(null,'office',PRODUCTS),['office']);assert.deepEqual(toggleComparison(['bad','office','office'],'missing',PRODUCTS),['office']);});
+test('valid collection links support Arabic and English',()=>assert.deepEqual(parseCollectionLink('?collection=office&lang=en',PRODUCTS),{id:'office',lang:'en'}));
+test('unknown IDs cannot be opened or injected',()=>{assert.equal(parseCollectionLink('?collection=%22%3E%3Cscript%3E',PRODUCTS),null);assert.equal(parseCollectionLink('',PRODUCTS),null);});
+test('unexpected language safely falls back to Arabic',()=>assert.deepEqual(parseCollectionLink('?collection=vinyl&lang=invalid',PRODUCTS),{id:'vinyl',lang:'ar'}));
+test('share links remove unrelated query data and fragments',()=>{const url=new URL(collectionURL('https://example.com/store/?name=private#contact','office','en',PRODUCTS));assert.equal(url.pathname,'/store/');assert.equal(url.search,'?collection=office&lang=en');assert.equal(url.hash,'');});
+test('share rejects unknown IDs and unsafe protocols',()=>{assert.throws(()=>collectionURL('https://example.com/','invalid','ar',PRODUCTS));assert.throws(()=>collectionURL('javascript:alert(1)','office','ar',PRODUCTS));});

@@ -1,7 +1,16 @@
 #!/usr/bin/env bash
-# Dependency-free Android SDK build. Preview signing only; never commit signing keys.
+# Dependency-free Android SDK build. Never commit signing keys.
 set -euo pipefail
 cd "$(dirname "$0")/.."
+# An existing private key is mandatory. Never silently create an incompatible signing identity.
+KS="${TARAF_SIGNING_KEYSTORE:-${TARAF_PREVIEW_KEYSTORE:-}}"
+if [[ -z "$KS" || ! -f "$KS" ]]; then
+  echo 'An existing signing keystore is required. The published preview key must not be silently replaced.' >&2
+  exit 2
+fi
+: "${TARAF_KEYSTORE_PASSWORD:?Set TARAF_KEYSTORE_PASSWORD securely}"
+: "${TARAF_KEY_PASSWORD:?Set TARAF_KEY_PASSWORD securely}"
+: "${TARAF_KEY_ALIAS:?Set TARAF_KEY_ALIAS securely}"
 SDK="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
 if [[ -z "$SDK" || ! -f "$SDK/platforms/android-36/android.jar" ]]; then
   echo 'Android SDK platform 36 is required. Set ANDROID_HOME.' >&2; exit 2
@@ -37,14 +46,8 @@ jar cf "$B/classes.jar" -C "$B/classes" .
 cp "$B/base.apk" "$B/unsigned.apk"
 (cd "$B/dex" && zip -q "$B/unsigned.apk" classes*.dex)
 "$BT/zipalign" -f 4 "$B/unsigned.apk" "$B/aligned.apk"
-KS="${TARAF_PREVIEW_KEYSTORE:-$PWD/.preview-signing/taraf-preview.jks}"
-mkdir -p "$(dirname "$KS")"
-if [[ ! -f "$KS" ]]; then
-  keytool -genkeypair -keystore "$KS" -storepass android -keypass android -alias taraf-preview \
-    -keyalg RSA -keysize 2048 -validity 3650 -dname 'CN=Taraf Preview, O=Taraf Development, C=SA' -noprompt
-fi
 mkdir -p public/downloads
-"$BT/apksigner" sign --ks "$KS" --ks-pass pass:android --key-pass pass:android --ks-key-alias taraf-preview \
+"$BT/apksigner" sign --ks "$KS" --ks-pass env:TARAF_KEYSTORE_PASSWORD --key-pass env:TARAF_KEY_PASSWORD --ks-key-alias "$TARAF_KEY_ALIAS" \
   --out public/downloads/taraf-store-preview.apk "$B/aligned.apk"
 "$BT/apksigner" verify --verbose --print-certs public/downloads/taraf-store-preview.apk | tee "$B/signature-verification.txt"
 "$BT/aapt2" dump badging public/downloads/taraf-store-preview.apk | tee "$B/apk-metadata.txt"

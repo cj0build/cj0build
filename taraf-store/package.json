@@ -1,1 +1,1 @@
-{"name":"taraf-store","version":"1.0.0","private":true,"type":"module","description":"Bilingual lightweight Taraf flooring quote store","scripts":{"test":"node --test test/*.test.mjs","build":"node tools/build.mjs","start":"node tools/serve.mjs"},"engines":{"node":">=22"}}
+{"name":"taraf-store","version":"1.1.0","private":true,"type":"module","description":"Bilingual lightweight Taraf flooring quote store","scripts":{"test":"node --test test/*.test.mjs","build":"node tools/build.mjs","start":"node tools/serve.mjs"},"engines":{"node":">=22"}}
