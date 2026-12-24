@@ -1,0 +1,58 @@
+name: Taraf deployed release verification
+on:
+  push:
+    branches: [taraf-store-app]
+    paths:
+      - .github/workflows/taraf-deploy-check.yml
+      - taraf-store/public/**
+      - taraf-store/tools/browser-check.py
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: taraf-live-release-check
+  cancel-in-progress: true
+jobs:
+  deployed:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    env:
+      STORE_URL: https://taraf-golden-threads.onrender.com
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Wait for the deployed enhancement to match this source
+        working-directory: taraf-store
+        run: |
+          matched=false
+          for attempt in $(seq 1 24); do
+            if curl -fsS --max-time 15 "$STORE_URL/experience.mjs" -o /tmp/taraf-experience.mjs && cmp -s public/experience.mjs /tmp/taraf-experience.mjs; then
+              matched=true
+              break
+            fi
+            sleep 5
+          done
+          test "$matched" = true || { echo 'Render is not synchronized with this source. Check Git provider authorization or deploy manually.' >&2; exit 1; }
+          curl -fsS --max-time 30 "$STORE_URL/release.mjs" -o /tmp/taraf-release.mjs
+          cmp public/release.mjs /tmp/taraf-release.mjs
+      - name: Install browser test dependency
+        run: python3 -m pip install --disable-pip-version-check playwright==1.57.0
+      - name: Verify actual HTTPS storefront and offline browsing
+        working-directory: taraf-store
+        run: python3 tools/browser-check.py --base-url "$STORE_URL" --out live-release-qa
+      - name: Verify unauthenticated GitHub APK download
+        working-directory: taraf-store
+        run: |
+          URL=$(node --input-type=module -e 'import {RELEASE as r} from "./public/release.mjs"; console.log(`https://github.com/${r.repository}/releases/download/${r.tag}/${r.apkName}`)')
+          curl -fL --retry 2 --max-time 90 "$URL" -o live-release-qa/Taraf-Store-Preview.apk
+          cmp public/downloads/taraf-store-preview.apk live-release-qa/Taraf-Store-Preview.apk
+          sha256sum live-release-qa/Taraf-Store-Preview.apk > live-release-qa/APK-SHA256.txt
+          printf '%s\n' "$GITHUB_SHA" > live-release-qa/VERIFIED-SOURCE-COMMIT.txt
+      - name: Save deployed verification evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: Taraf-Deployed-Release-Verification
+          path: taraf-store/live-release-qa/
+          retention-days: 14
