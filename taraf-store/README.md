@@ -1,71 +1,68 @@
 # Taraf Store — ترف الخيوط الذهبية
 
-A small Arabic-first / English flooring catalogue, quote basket, installable web app and Android preview. No runtime JavaScript dependencies, accounts, payment provider or paid database.
+A lightweight Arabic-first / English flooring catalogue, quotation basket, installable website and Android preview. No runtime JavaScript dependencies, account system, payment provider or paid database.
 
-Website: https://taraf-golden-threads.onrender.com
+## Open and download
+- Live website: https://taraf-golden-threads.onrender.com/
+- Published preview release: https://github.com/cj0build/cj0build/releases/tag/taraf-v1.1.0-preview
+- Android APK: https://github.com/cj0build/cj0build/releases/download/taraf-v1.1.0-preview/Taraf-Store-Preview.apk
+- Versioned source ZIP: https://github.com/cj0build/cj0build/releases/download/taraf-v1.1.0-preview/Taraf-Store-Source.zip
+- Release verification: https://github.com/cj0build/cj0build/actions/runs/51626769819
+- Live deployment verification: https://github.com/cj0build/cj0build/actions/runs/51627058918
 
-## What works
-- Responsive RTL/LTR storefront using the supplied Taraf mark and cropped company catalogue imagery.
-- Eight product ranges, category filters, Arabic-normalized search, favourites and product-detail dialogs.
-- Adjustable floor-area calculator and saved quote basket. No fabricated prices, stock, ratings or discounts.
-- Customer-reviewed WhatsApp quotation draft to +966552997869. The customer must send the message in WhatsApp; opening the draft is NOT a submitted order.
-- Optional name, city and project notes are not persisted by the store. Language, favourites and basket are saved locally.
-- PWA manifest, offline shell and versioned cache. Installation availability depends on the browser.
-- Lightweight Java Android wrapper with HTTPS-only store navigation, safe contact links and a packaged offline fallback under the same store origin. No native JavaScript bridge, file access, camera, location or storage permissions.
+Website version: **1.1.0**. Preserved Android shell: **1.0-preview**, versionCode 1, package `com.taraf.store`, Android 8+.
+
+## Features
+Responsive green/gold RTL/LTR storefront with the supplied brand mark and catalogue photographs. Eight product ranges, category filters, Arabic-normalized search, favourites, details, area calculator and a saved quotation basket. Compare up to three ranges across filters and share a specific collection with a language-aware link. Bilingual downloads/help and keyboard-accessible dialogs are included.
+
+The quotation message opens WhatsApp for the customer to review and send. Opening a draft is not a submitted order. No prices, stock, ratings or discounts are invented. Optional name, city and notes are not persisted; language, favourites and the basket stay on the device. Comparison is session-only. Share links exclude form details.
+
+The website has a versioned offline cache. The original APK loads the enhanced live website online but retains its original bundled offline edition. The Android wrapper restricts navigation, disallows mixed/file access and has no JavaScript-native bridge, camera, location or storage permission. Its original GitHub-navigation limitation is respected by showing a same-origin download link inside the wrapper.
 
 ## Run locally
-Requires Node 22+.
-
+Node 22+:
 ```sh
 npm test
 npm run build
 npm start
 ```
-Open http://localhost:4173. Production PWA registration requires HTTPS. Source lives in `public/`, publish `dist/`.
+Open http://localhost:4173. Source is in `public/`; deployment output is `dist/`. The production app registers its service worker over HTTPS.
 
-## Content management
-Edit `public/catalogue.mjs` for ranges, images and business contacts; edit `public/app.mjs` for bilingual interface copy and `public/styles.css` for styling. Commit app changes to `taraf-store-app` in the `taraf-store` folder. Until the direct Render Git-provider connection below is authorized, deploy the latest commit manually. Native wrappers load the deployed website on launch; rebuilding an APK is needed for native code changes and a refreshed packaged offline copy.
+Edit `public/catalogue.mjs` for products and business contacts, `public/app.mjs` for the original interface, and `public/experience.mjs` for comparison, sharing and help. Edit `public/release.mjs` for deliberate future release versions and verified binary metadata. The room-colour study is illustrative, not AR. Product pictures and swatches do not confirm available variants.
 
-The first release is a quotation catalogue, not a payment-enabled stock-management system. Confirm real SKUs, prices, VAT treatment, lead times, fulfillment, returns and payment-provider requirements before adding checkout. Range photos and decorative material swatches are inspiration, not an assertion of available variants. The room-colour study is illustrative, not AR or a measured floor preview.
+## Publishing and verification
+`.github/workflows/taraf-release.yml` checks 25 JavaScript tests, 18 Android URL-policy assertions, the static build, APK size/hash, signing certificate and 20 Chrome journeys. Only `taraf-store-app` can publish; `taraf-release-review` verifies without publishing. Existing release assets are not overwritten. Publishing is followed by a download and byte-for-byte comparison.
 
-## Android build and installation
-Requires JDK 17+, Android platform 36 and build-tools 36.0.0. The GitHub Actions Ubuntu runner includes the SDK; the workflow verifies this.
+`.github/workflows/taraf-deploy-check.yml` checks that the actual Render enhancement and release metadata match the checked-out source, runs the 20 browser journeys against HTTPS including real offline reload, and verifies the public GitHub APK download without authentication. It fails rather than silently declaring stale content synchronized. The older `taraf-live-qa.yml` retains the original 14 live checks.
 
-```sh
-mkdir -p android/build/test
-javac -d android/build/test android/app/src/main/java/com/taraf/store/UrlPolicy.java android/test/UrlPolicyTest.java
-java -cp android/build/test UrlPolicyTest
-STORE_URL=https://taraf-golden-threads.onrender.com bash tools/build-android.sh
+Browser verification is not physical Android testing. No WhatsApp message, order or payment is sent during tests. Reports and screenshots are saved as GitHub Actions artifacts; the versioned release includes source, checksums and verification files.
+
+## Android rebuild safety
+The published APK is **140,684 bytes**, SHA-256:
 ```
-Output: `public/downloads/taraf-store-preview.apk` and its SHA-256 file. Android 8+ with an up-to-date Android System WebView is required. The app is an explicitly labelled sideload preview, not a Google Play release. Package ID `com.taraf.store`, version `1.0-preview`.
+31778581dba4f5184b888dc2b2f80a32335b369cdc1e0aa45a2295828ed87fee
+```
+It is deliberately unchanged. Its v2/v3 signature is valid, but no physical-device or emulator installation test has been performed. This is a sideloading prerelease, not a Google Play production app. Keep Play Protect enabled.
 
-Open the APK on your Android device and permit installation from that browser or file manager only when Android requests it. Keep Play Protect enabled. This build has been compiled and signature-verified, but has not been installed or acceptance-tested on a physical phone or emulator.
+**The builder no longer generates signing keys.** A persistent private keystore, password, key password and alias must be supplied securely. GitHub Actions secret names: `TARAF_KEYSTORE_BASE64`, `TARAF_KEYSTORE_PASSWORD`, `TARAF_KEY_PASSWORD`, `TARAF_KEY_ALIAS`. These secrets have not been provisioned by this release. Never commit or distribute private keystores.
 
-The preview keystore is generated only inside each build job and is not cached, committed or published. A later preview build may require uninstalling the old preview because its signing key changes. Production release signing, long-term key custody and Play Store publication are not configured. Do not commit or distribute keystores.
+The original preview used an ephemeral runner signing key; recovery has not been established. A new key must not be claimed to support in-place upgrades of existing installations. The manual Android workflow produces only a candidate artifact, never an automatic published replacement. Before another native release, resolve key custody and upgrade compatibility, increment versionCode, refresh the packaged assets/allowlist, and perform device testing.
 
-Offline fallback never bypasses TLS validation: failed online navigation loads only allowlisted packaged assets. A Retry banner returns to the live site. Native uses its own fallback rather than the browser service worker; browser PWA uses the service worker. Android device/emulator acceptance is separate from compilation and unit checks.
+Local native builds additionally require JDK 17+, Android platform 36 and build-tools 36.0.0. Set `TARAF_SIGNING_KEYSTORE` to the private keystore path and supply the password/alias variables securely, then run `bash tools/build-android.sh`. The script stops if they are missing.
 
 ## Deployment and automatic-sync status
-Dedicated public repository branch: `cj0build/cj0build`, `taraf-store-app`; app folder `taraf-store`. Main and other app branches remain unchanged. The abandoned private `cj` setup is not the deployment source.
+Repository: `cj0build/cj0build`; branch: `taraf-store-app`; project folder: `taraf-store`. Unrelated branches and projects are untouched.
 
-Render service: `taraf-golden-threads` (`srv-dclnat3l550s73ba7chg`).
-Root directory: `taraf-store`.
-Build command: `node --test test/*.test.mjs && node tools/build.mjs`.
-Publish directory: `dist`.
+Render service: `taraf-golden-threads` / `srv-dclnat3l550s73ba7chg`. Build: `node --test test/*.test.mjs && node tools/build.mjs`. Publish: `dist`. Dashboard: https://dashboard.render.com/static/srv-dclnat3l550s73ba7chg
 
-The site is deployed from the public repository URL. Although its API configuration reports autoDeploy=yes, later commits did not trigger deployments during verification. Automatic GitHub-to-Render synchronization is NOT complete. Render documents that public-repository-URL services require manual deployment until a Git provider is connected: https://render.com/docs/deploys
+**Current site deployment is manually synchronized. Automatic future GitHub-to-Render deployment remains unverified/incomplete:** despite `autoDeploy=yes`, the tested push did not start a Render deploy. The deployment was explicitly triggered instead. A flag is not proof of an authorized working webhook.
 
-Owner action: open https://dashboard.render.com/u/settings#account-security, then Git Deployment Credentials > Add credential > GitHub. Authorize the Render app for `cj0build/cj0build`, and select those Git credentials in the Taraf service settings. Keep branch `taraf-store-app`, root `taraf-store` and Auto-Deploy `On Commit`. Verify by making a harmless change inside `taraf-store` and checking that a new Render deployment appears. Do not assume the connection is complete merely because the setting says On Commit. Official guide: https://render.com/docs/git-provider
+Connect GitHub under Render Account Settings > Git Deployment Credentials, authorize `cj0build/cj0build`, and select those Git credentials in the existing service. Keep branch `taraf-store-app`, root `taraf-store` and On Commit. Verify with a new change inside `taraf-store` and an automatically triggered deployment. Until that connection works, use Manual Deploy > Deploy latest commit. Account settings: https://dashboard.render.com/u/settings#account-security
 
-Until then use the service dashboard's Manual Deploy > Deploy latest commit. The included `render.yaml` records equivalent configuration; it is not a claim that a Blueprint has been applied. No paid database or web-service instance is needed. Render bandwidth/build quotas and GitHub Actions included usage limits still apply.
+No paid server or database was added. Render/GitHub included usage quotas still apply. `render.yaml` records equivalent configuration, not an applied Blueprint.
 
-## Verification
-- `test/core.test.mjs`: 13 business-logic checks.
-- `android/test/UrlPolicyTest.java`: 18 URL and offline-asset allowlist assertions.
-- `docs/verification/android-build.txt`: successful SDK compilation, APK signature checks and package metadata.
-- `docs/verification/ui-results.json`: 13 local Chromium fixture checks. Fixture rendering substitutes in-memory storage and data-URI assets; these are not live-network tests.
-- `.github/workflows/taraf-live-qa.yml` at repository root: separate Chrome checks against the real Render HTTPS site, including persistent storage, responsive layouts, a genuine offline PWA reload and APK download/checksum. Its artifacts contain screenshots and, on success, `live-qa.json`. Inspect the actual run result rather than assuming the workflow passed.
-- The WhatsApp test intercepts the outgoing draft URL. It does not send a message or confirm business receipt. No real order or payment is created.
+## Remaining production requirements
+See [release readiness](docs/RELEASE_READINESS.md): managed native signing and device testing, approved SKUs/prices/availability, delivery/returns and payment-provider setup before paid checkout, optional custom-domain DNS and Google Play publication. None of these is invented or silently enabled.
 
-## Asset and content provenance
-The original mark comes from the supplied `Logo Taraf 1.pdf`. The three photographs are compressed crops of the supplied `ملف1.pdf` (office p9, hotel p10, heritage p1). The brand names and contact details derive from the provided catalogue and brochure. Product ranges derive from catalogue p9–10 and the brochure (parquet, vinyl, mosque). Original documents contain conflicting printed color values and a stray other-brand mention: this implementation uses the actual supplied artwork and Taraf name, not those conflicting lines. `RDX Shift` is interaction inspiration only; none of its code, branding or product assets is included. User-provided artwork is not licensed for unrelated reuse.
+## Asset provenance
+The mark derives from supplied `Logo Taraf 1.pdf`. Office, hotel and heritage photos are compressed crops of the supplied `ملف1.pdf` pages 9, 10 and 1. Contact details and ranges derive from the company catalogue/brochchure. The implementation uses the actual Taraf artwork rather than conflicting printed colour codes or stray other-brand copy in the originals. RDX Shift is interaction inspiration only; its code, branding and assets are not included. User-provided artwork is not licensed for unrelated reuse.
