@@ -11,7 +11,7 @@ def wait(page,expression,seconds=20):
 def ok(label):results.append(label);print('PASS',label)
 with tempfile.TemporaryDirectory() as tmp:
  dest=Path(tmp)/'site';shutil.copytree(ROOT/'public',dest)
- sw=dest/'sw.js';original=sw.read_text();sw.write_text(original.replace('jam-fit-v2.1.0','jam-fit-update-test-old'))
+ sw=dest/'sw.js';original=sw.read_text();sw.write_text(original.replace('jam-fit-v2.2.0','jam-fit-update-test-old'))
  server=subprocess.Popen(['node','scripts/serve.mjs'],cwd=ROOT,env={**os.environ,'PORT':'4175','SERVE_DIR':str(dest)},stdout=subprocess.DEVNULL)
  try:
   time.sleep(.6)
@@ -21,7 +21,7 @@ with tempfile.TemporaryDirectory() as tmp:
    page.goto('http://localhost:4175',wait_until='networkidle');page.evaluate('navigator.serviceWorker.ready');page.reload();wait(page,'!!navigator.serviceWorker.controller')
    page.locator('[data-route=train]').click();page.locator('[data-week-goal="2"]').click();page.locator('[data-action=start]').click();page.locator('#modal input[type=checkbox]').check();page.locator('#modal button[type=submit]').click()
    session=page.evaluate('JSON.parse(localStorage.getItem("jamfit.v1")).active.id');page.evaluate('window.__uninterrupted=true')
-   sw.write_text(original.replace('jam-fit-v2.1.0','jam-fit-update-test-new'))
+   sw.write_text(original.replace('jam-fit-v2.2.0','jam-fit-update-test-new'))
    page.evaluate('navigator.serviceWorker.getRegistration().then(r=>r.update())');wait(page,'navigator.serviceWorker.getRegistration().then(r=>Boolean(r.waiting))')
    page.locator('[data-action=apply-update]').wait_for();assert page.locator('[data-action=apply-update]').is_disabled()
    assert page.evaluate('window.__uninterrupted') is True

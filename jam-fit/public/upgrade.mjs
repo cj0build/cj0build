@@ -30,3 +30,11 @@ export function mergeState(base,local,remote){
 export function weekSchedule(goal=3){
  return goal===2?['strength','walk','mobility','strength','walk','mobility','rest']:['strength','walk','strength','walk','strength','mobility','rest'];
 }
+
+const routeNames=new Set(['today','train','food','progress','settings','session','exercise']);
+const guideNames=new Set(['squat','pushup','row','bridge','plank','boxing','march']);
+export function readRoute(hash=''){
+ const [route,guide]=String(hash).replace(/^#/,'').split('/');
+ return {route:routeNames.has(route)?route:'today',preview:guideNames.has(guide)?guide:'squat'};
+}
+export function routeHash(route,guide){return route==='exercise'?'exercise/'+(guideNames.has(guide)?guide:'squat'):routeNames.has(route)?route:'today'}

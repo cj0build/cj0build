@@ -29,7 +29,7 @@ with sync_playwright() as p:
         html=re.sub(r'<link[^>]*>','',html)
         html=re.sub(r'<script[^>]*>.*?</script>','',html)
         page.set_content(html)
-        page.add_style_tag(content=(ROOT/'public/style.css').read_text()+'\n'+(ROOT/'public/studio.css').read_text()+'\n'+(ROOT/'public/refine.css').read_text())
+        page.add_style_tag(content=(ROOT/'public/style.css').read_text()+'\n'+(ROOT/'public/studio.css').read_text()+'\n'+(ROOT/'public/refine.css').read_text()+'\n'+(ROOT/'public/calm.css').read_text())
         parts=[]
         for file in ['data.mjs','core.mjs','upgrade.mjs','motion.mjs','coach.mjs','app.mjs']:
             src=(ROOT/'public'/file).read_text()
@@ -51,7 +51,20 @@ with sync_playwright() as p:
         assert page.evaluate('document.documentElement.scrollWidth<=innerWidth+1')
     page.set_viewport_size({'width':390,'height':844});page.screenshot(path=str(shots/'mobile.png'),full_page=True)
     record('desktop and 320px/390px mobile layouts fit')
-    page.locator('[data-route="train"]').click();page.locator('[data-exercise="squat"]').click()
+    # Studio 2.2 calm-first acceptance checks, independent of the date.
+    assert page.locator('.calm-hero [data-action="start"]').count()==1
+    assert page.locator('.quick-actions [data-action="food"]').is_visible()
+    assert page.locator('.quick-actions [data-action="train"]').is_visible()
+    assert page.locator('#view canvas:not([data-static-phase])').count()==0
+    record('compact dashboard keeps workout, food and guides directly accessible without autoplay')
+    page.emulate_media(reduced_motion='no-preference')
+    page.locator('[data-route="train"]').click()
+    assert page.locator('.exercise-card canvas:not([data-static-phase])').count()==0
+    page.locator('[data-exercise="squat"]').click()
+    assert page.locator('[data-coach-main]').get_attribute('data-playing')=='false'
+    assert 'Focus' in page.locator('[data-action="focus"]').inner_text()
+    record('guide library thumbnails are still; normal-motion users control playback and Focus is labelled')
+    page.emulate_media(reduced_motion='reduce')
     assert page.locator('[data-coach-step]').count()==3
     assert page.locator('[data-coach-main]').get_attribute('data-playing')=='false'
     page.locator('[data-coach-step="0.5"]').click()
@@ -79,18 +92,25 @@ with sync_playwright() as p:
         page.set_viewport_size({'width':390,'height':844})
         page.locator('.demo').screenshot(path=str(shots/(kind+'-studio.png')))
     record('all seven guides have teaching frames and easier-option cues without horizontal overflow')
+    page.locator('[data-route="train"]').click();page.locator('[data-exercise="bridge"]').click()
+    assert page.evaluate('location.hash')=='#exercise/bridge'
+    if not args.inline:
+        page.reload();page.locator('[data-coach="bridge"]').wait_for()
+    record('exercise links identify the selected guide'+(' and survive reload' if not args.inline else ' (inline URL check)'))
     page.locator('[data-route="today"]').click()
     page.locator('[data-action="start"]').click();page.locator('#modal input[type=checkbox]').check();page.locator('#modal button[type=submit]').click()
     assert page.locator('[data-action="set"]').is_visible()
     page.locator('[data-action="set"]').click();assert page.locator('[data-action="set"]').is_disabled()
-    record('set logging starts rest and prevents duplicate rapid logging')
+    assert page.locator('[data-rest-mini]').inner_text().startswith('Rest')
+    record('set logging starts rest and prevents duplicate rapid logging; status follows the action bar')
     for i in range(9):
         page.locator('[data-action="restend"]').click();page.locator('[data-action="set"]').click()
+    assert page.locator('.session-actions [data-action="finish"]').count()==1
     page.locator('[data-action="finish"]').click();page.locator('#minutes').fill('25');page.locator('#modal button[type=submit]').click()
     assert page.locator('.badge-card.earned').count()==1
     assert '100 XP' in page.locator('.level').inner_text()
     record('ten sets finish one workout and unlock first badge')
-    page.locator('[data-route="food"]').click();page.locator('[data-food="sardines"]').click();page.locator('#portion').fill('150 g');page.locator('#modal button[type=submit]').click()
+    page.locator('[data-route="food"]').click();assert page.locator('.food-log-top [data-action="custom-food"]').is_visible();page.screenshot(path=str(shots/'food-calm.png'),full_page=True);page.locator('[data-food="sardines"]').click();page.locator('#portion').fill('150 g');page.locator('#modal button[type=submit]').click()
     assert '150 g' in page.locator('.meal-row').inner_text()
     page.locator('[data-action="custom-food"]').click();page.locator('#meal-name').fill('<img src=x onerror=alert(1)>');page.locator('#portion').fill('1 serving');page.locator('#modal button[type=submit]').click()
     assert page.locator('.meal-row img').count()==0

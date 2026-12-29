@@ -10,7 +10,7 @@ results=[];errors=[];server=None
 def record(label):results.append(label);print('PASS',label)
 def load_inline(page,seed=None,deny=False):
  html=(ROOT/'public/index.html').read_text();html=re.sub(r'<meta http-equiv="Content-Security-Policy"[^>]*>','',html);html=re.sub(r'<link[^>]*>','',html);html=re.sub(r'<script[^>]*>.*?</script>','',html);page.set_content(html)
- for filename in ['style.css','studio.css','refine.css']:page.add_style_tag(content=(ROOT/'public'/filename).read_text())
+ for filename in ['style.css','studio.css','refine.css','calm.css']:page.add_style_tag(content=(ROOT/'public'/filename).read_text())
  page.evaluate('(seed)=>{window.__store=seed||{};window.__denyStorage=false}',seed)
  if deny:page.evaluate('window.__denyStorage=true')
  parts=[]

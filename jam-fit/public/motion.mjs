@@ -107,7 +107,8 @@ export function mountMotion(enabled=true){
  cleanup();cancelAnimationFrame(frame);
  const root=document.querySelector('#focus-modal[open]')||document.querySelector('#view')||document,canvases=[...root.querySelectorAll('canvas[data-motion]')],main=root.querySelector('[data-coach-main]');
  const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
- if(main&&lastKind!==main.dataset.motion){position=.04;playing=!reduced;lastKind=main.dataset.motion}
+ if(!main)lastKind=null;
+ if(main&&lastKind!==main.dataset.motion){position=.04;playing=false;lastKind=main.dataset.motion}
  let last=performance.now(),lastDraw=0,disposed=false;
  const scrub=root.querySelector('[data-coach-scrub]'),toggle=root.querySelector('[data-coach-toggle]');
  function labels(){

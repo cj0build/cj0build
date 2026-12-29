@@ -1,12 +1,13 @@
 {
   "name": "jam-fit",
-  "version": "2.1.0",
+  "version": "2.2.0",
   "private": true,
   "type": "module",
   "scripts": {
     "test": "node --test tests/*.test.mjs",
     "build": "node scripts/build.mjs",
-    "start": "node scripts/serve.mjs"
+    "start": "node scripts/serve.mjs",
+    "review": "node scripts/review-team.mjs"
   },
   "engines": {
     "node": ">=20"
