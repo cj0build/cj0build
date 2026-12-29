@@ -1,38 +1,38 @@
-name: JAM FIT quality and web release
+name: JAM FIT review and release gate
 on:
   push:
-    branches: [jam-fit-app]
+    branches: [jam-fit-review-22, jam-fit-app]
     paths:
       - 'jam-fit/**'
-      - '.jam-fit-21-transfer/**'
+      - '.jam-fit-22-transfer/**'
       - '.github/workflows/jam-fit.yml'
+  workflow_dispatch:
 permissions:
   contents: write
 concurrency:
-  group: jam-fit-web-release
+  group: jam-fit-${{ github.ref }}
   cancel-in-progress: false
 jobs:
   verify:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 15
     defaults:
       run:
         shell: bash
         working-directory: jam-fit
     steps:
       - uses: actions/checkout@v4
-      - name: Expand checksum-verified upgrade
+      - name: Verify and expand review candidate
+        if: github.ref == 'refs/heads/jam-fit-review-22'
         working-directory: .
         run: |
           python3 - <<'PY'
           from pathlib import Path
           import base64, hashlib, json, lzma
-          parts=sorted(Path('.jam-fit-21-transfer').glob('*.b64'))
+          parts=sorted(Path('.jam-fit-22-transfer').glob('*.b64'))
           if parts:
               payload=''.join(p.read_text().strip() for p in parts)
-              # Normalize one known transport duplication, then verify every byte.
-              payload=payload.replace('OuYbbJNwpzt288dc2','OuYbJNwpzt288dc2')
-              assert hashlib.sha256(payload.encode()).hexdigest()=='10885ebfc7760e4857f50d6aaf20221a4ff016bc7a9f764bfa53bfe3e974ae67'
+              assert hashlib.sha256(payload.encode()).hexdigest()=='3c437c3dc9946d1d3ab678e5e566e1b7bf4803311c9b011731dc19f854f3cd31'
               bundle=json.loads(lzma.decompress(base64.b64decode(payload,validate=True)))
               updates=dict(bundle['files'])
               for name,patch in bundle['patches'].items():
@@ -56,60 +56,34 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Prepare browser checks
+      - name: Prepare browser tests
         run: |
           python3 -m pip install playwright==1.66.1
           python3 -m playwright install chromium
-      - name: Unit tests and static build
-        run: |
-          mkdir -p output
-          npm test | tee output/unit-tests.txt
-          npm run build
-      - name: Browser persistence and offline regression checks
-        run: |
-          python3 tests/browser_test.py
-          python3 tests/upgrade_browser.py
-          python3 tests/update_browser.py
-      - name: Publish tested source only
+      - name: Run release gate including real browser, storage and offline update lifecycle
+        run: npm run review
+      - name: Commit verified candidate on review branch only
+        if: github.ref == 'refs/heads/jam-fit-review-22'
         working-directory: .
         run: |
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           git add jam-fit
-          if [ -d .jam-fit-21-transfer ]; then git rm -r .jam-fit-21-transfer; fi
+          if [ -d .jam-fit-22-transfer ]; then git rm -r .jam-fit-22-transfer; fi
           if ! git diff --cached --quiet; then
-            git commit -m 'Release verified JAM FIT Studio 2.1 web upgrade'
-            git push origin HEAD:jam-fit-app
+            git commit -m 'Verified Studio 2.2 calm interface and review team'
+            git push origin HEAD:jam-fit-review-22
           fi
-          git archive --format=zip HEAD jam-fit .github/workflows/jam-fit.yml > jam-fit/output/JAM-FIT-Studio-2.1-source.zip
-      - name: Stamp published revision
-        run: GITHUB_SHA=$(git rev-parse HEAD) npm run build
-      - name: Preserve Android signing safety
-        run: echo 'Web/PWA release only. Existing installed APKs remain unchanged. No randomly re-signed native upgrade is distributed.'
-      - name: Verify the actual live release when deployed
+      - name: Archive verified source and stamp release
         run: |
-          python3 - <<'PY'
-          import json,subprocess,time,urllib.request
-          expected=subprocess.check_output(['git','rev-parse','HEAD'],text=True).strip()
-          for attempt in range(90):
-              try:
-                  req=urllib.request.Request('https://jam-fit.onrender.com/version.json?check='+str(time.time_ns()),headers={'Cache-Control':'no-cache'})
-                  with urllib.request.urlopen(req,timeout=12) as response: info=json.load(response)
-                  if info.get('version')=='2.1.0' and info.get('commit')==expected:
-                      open('output/live-version.json','w').write(json.dumps(info,indent=2));break
-              except Exception: pass
-              time.sleep(5)
-          else: raise SystemExit('Live site did not reach the tested revision. Web artifacts are retained; deployment must not be claimed verified.')
-          PY
-          python3 tests/upgrade_browser.py --url https://jam-fit.onrender.com
-      - uses: actions/upload-artifact@v4
+          git archive --format=zip HEAD jam-fit .github/workflows/jam-fit.yml > output/JAM-FIT-Studio-2.2-source.zip
+          GITHUB_SHA=$(git rev-parse HEAD) npm run build
+      - name: Retain verification evidence
+        uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: JAM-FIT-Studio-2.1-Web-and-Verification
+          name: JAM-FIT-Studio-2.2-Web-and-Verification
           path: |
-            jam-fit/output/JAM-FIT-Studio-2.1-source.zip
-            jam-fit/output/*tests*
-            jam-fit/output/live-version.json
-            jam-fit/output/screenshots
-            jam-fit/dist
+            jam-fit/output/
+            jam-fit/dist/
           retention-days: 30
