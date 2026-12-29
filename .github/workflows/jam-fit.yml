@@ -76,7 +76,7 @@ jobs:
           fi
       - name: Archive verified source and stamp release
         run: |
-          git archive --format=zip HEAD jam-fit .github/workflows/jam-fit.yml > output/JAM-FIT-Studio-2.2-source.zip
+          git -C .. archive --format=zip HEAD jam-fit .github/workflows/jam-fit.yml > output/JAM-FIT-Studio-2.2-source.zip
           GITHUB_SHA=$(git rev-parse HEAD) npm run build
       - name: Retain verification evidence
         uses: actions/upload-artifact@v4
